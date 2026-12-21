@@ -1,0 +1,43 @@
+{
+  "expo": {
+    "name": "Memes: Clips, Hooks & SFX",
+    "slug": "memes-clips-hooks-sfx",
+    "owner": "aixnouman",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "memesclips",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "android": {
+      "package": "com.memesdownload.memesclips",
+      "adaptiveIcon": {
+        "backgroundColor": "#0a0a0f"
+      },
+      "permissions": [
+        "READ_MEDIA_VIDEO",
+        "READ_MEDIA_AUDIO",
+        "WRITE_EXTERNAL_STORAGE",
+        "READ_EXTERNAL_STORAGE"
+      ]
+    },
+    "ios": {
+      "bundleIdentifier": "com.memesdownload.memesclips",
+      "supportsTablet": true
+    },
+    "plugins": [
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Allow Memes: Clips, Hooks & SFX to save meme videos to your gallery.",
+          "savePhotosPermission": "Allow Memes: Clips, Hooks & SFX to save downloaded MP4 clips to your gallery."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Memes: Clips, Hooks & SFX to pick meme videos from your device to post in the community feed."
+        }
+      ]
+    ]
+  }
+}

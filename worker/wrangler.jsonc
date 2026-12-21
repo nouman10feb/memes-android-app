@@ -1,0 +1,33 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "memes-android-api",
+  "account_id": "bd4b09b5c1cc325ca6884415ee23548e",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": {
+    "enabled": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "memes-android-db",
+      "database_id": "c082ab32-f4e0-4188-abe2-d88bd382020f"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "SFX_BUCKET",
+      "bucket_name": "memes-android-sfx"
+    },
+    {
+      "binding": "USER_MEMES_BUCKET",
+      "bucket_name": "memes-android-uploads"
+    }
+  ],
+  "vars": {
+    "SFX_PREFIX": "sound-effects/",
+    "SFX_PUBLIC_BASE_URL": "",
+    "USER_MEMES_PUBLIC_BASE_URL": "",
+    "DEFAULT_POST_STATUS": "approved"
+  }
+}
