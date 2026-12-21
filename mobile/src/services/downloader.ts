@@ -1,4 +1,4 @@
-import * as FileSystem from "expo-file-system";
+import { File, Paths } from "expo-file-system";
 import * as MediaLibrary from "expo-media-library";
 import * as Sharing from "expo-sharing";
 import { Alert } from "react-native";
@@ -27,10 +27,12 @@ export async function downloadVideoToGallery(
     }
 
     const fileName = sanitizeFilename(title, "mp4");
-    const localUri = `${FileSystem.cacheDirectory}${fileName}`;
-    const result = await FileSystem.downloadAsync(url, localUri);
+    const destination = new File(Paths.cache, fileName);
+    const downloaded = await File.downloadFileAsync(url, destination, {
+      idempotent: true,
+    });
 
-    const asset = await MediaLibrary.createAssetAsync(result.uri);
+    const asset = await MediaLibrary.createAssetAsync(downloaded.uri);
     const album = await MediaLibrary.getAlbumAsync("Memes");
     if (album) {
       await MediaLibrary.addAssetsToAlbumAsync([asset], album, false);
@@ -56,15 +58,17 @@ export async function shareMediaFile(
 ): Promise<void> {
   try {
     const fileName = sanitizeFilename(title, ext);
-    const localUri = `${FileSystem.cacheDirectory}${fileName}`;
-    const result = await FileSystem.downloadAsync(url, localUri);
+    const destination = new File(Paths.cache, fileName);
+    const downloaded = await File.downloadFileAsync(url, destination, {
+      idempotent: true,
+    });
 
     if (await Sharing.isAvailableAsync()) {
-      await Sharing.shareAsync(result.uri, {
+      await Sharing.shareAsync(downloaded.uri, {
         dialogTitle: `Share / Export "${title}"`,
       });
     } else {
-      Alert.alert("Downloaded", `Saved to ${result.uri}`);
+      Alert.alert("Downloaded", `Saved to ${downloaded.uri}`);
     }
   } catch (err) {
     Alert.alert(

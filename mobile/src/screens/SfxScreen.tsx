@@ -9,7 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { Audio } from "expo-av";
+import { createAudioPlayer, type AudioPlayer } from "expo-audio";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../config";
 import type { SfxItem } from "../types";
@@ -30,7 +30,7 @@ export default function SfxScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [playingKey, setPlayingKey] = useState<string | null>(null);
-  const soundRef = useRef<Audio.Sound | null>(null);
+  const playerRef = useRef<AudioPlayer | null>(null);
 
   const loadSfx = useCallback(async () => {
     setLoading(true);
@@ -64,31 +64,30 @@ export default function SfxScreen() {
 
   useEffect(() => {
     return () => {
-      soundRef.current?.unloadAsync().catch(() => {});
+      playerRef.current?.remove();
     };
   }, []);
 
-  const handleTogglePlay = async (item: SfxItem) => {
+  const handleTogglePlay = (item: SfxItem) => {
     try {
-      if (soundRef.current) {
-        await soundRef.current.unloadAsync();
-        soundRef.current = null;
+      if (playerRef.current) {
+        playerRef.current.pause();
+        playerRef.current.remove();
+        playerRef.current = null;
       }
       if (playingKey === item.key) {
         setPlayingKey(null);
         return;
       }
       setPlayingKey(item.key);
-      const { sound } = await Audio.Sound.createAsync(
-        { uri: item.url },
-        { shouldPlay: true }
-      );
-      soundRef.current = sound;
-      sound.setOnPlaybackStatusUpdate((status) => {
-        if (status.isLoaded && status.didJustFinish) {
+      const player = createAudioPlayer({ uri: item.url });
+      playerRef.current = player;
+      player.addListener("playbackStatusUpdate", (status) => {
+        if (status.didJustFinish) {
           setPlayingKey(null);
         }
       });
+      player.play();
     } catch {
       setPlayingKey(null);
     }

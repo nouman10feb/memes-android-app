@@ -10,13 +10,13 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { ResizeMode, Video } from "expo-av";
 import * as Clipboard from "expo-clipboard";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../config";
 import type { LibraryMeme } from "../types";
 import { fetchLibraryMemes } from "../services/api";
 import { downloadVideoToGallery, shareMediaFile } from "../services/downloader";
+import VideoClipPlayer from "../components/VideoClipPlayer";
 
 const PAGE_SIZE = 24;
 
@@ -191,7 +191,7 @@ export default function LibraryScreen() {
                 Load More ({(filtered.length - visibleCount).toLocaleString()} left)
               </Text>
             </TouchableOpacity>
-          ) : null
+          ) : undefined
         }
       />
 
@@ -214,13 +214,12 @@ export default function LibraryScreen() {
               </View>
 
               <View style={styles.modalVideoWrap}>
-                <Video
-                  source={{ uri: selected.url }}
+                <VideoClipPlayer
+                  uri={selected.url}
                   style={{ width: "100%", height: "100%" }}
-                  resizeMode={ResizeMode.CONTAIN}
                   shouldPlay
-                  isLooping
-                  useNativeControls
+                  loop
+                  nativeControls
                 />
               </View>
 

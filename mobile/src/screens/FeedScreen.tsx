@@ -9,12 +9,12 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { ResizeMode, Video } from "expo-av";
 import * as Clipboard from "expo-clipboard";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../config";
 import type { CommunityPost } from "../types";
 import { useAuth } from "../context/AuthContext";
+import VideoClipPlayer from "../components/VideoClipPlayer";
 import {
   blockUser,
   fetchCommunityFeed,
@@ -235,15 +235,15 @@ export default function FeedScreen({
                   style={styles.videoBox}
                   onPress={() => setPlayingId(isPlaying ? null : item.id)}
                 >
-                  <Video
-                    source={{ uri: item.videoUrl }}
-                    style={styles.video}
-                    resizeMode={ResizeMode.CONTAIN}
-                    shouldPlay={isPlaying}
-                    isLooping
-                    useNativeControls={isPlaying}
-                  />
-                  {!isPlaying && (
+                  {isPlaying ? (
+                    <VideoClipPlayer
+                      uri={item.videoUrl}
+                      style={styles.video}
+                      shouldPlay
+                      loop
+                      nativeControls
+                    />
+                  ) : (
                     <View style={styles.playOverlay}>
                       <Ionicons name="play-circle" size={56} color="#fff" />
                     </View>
@@ -374,7 +374,11 @@ const styles = StyleSheet.create({
   },
   video: { width: "100%", height: "100%" },
   playOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     justifyContent: "center",
     alignItems: "center",
     backgroundColor: "rgba(0,0,0,0.3)",

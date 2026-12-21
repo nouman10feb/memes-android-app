@@ -37,7 +37,9 @@
         {
           "photosPermission": "Allow Memes: Clips, Hooks & SFX to pick meme videos from your device to post in the community feed."
         }
-      ]
+      ],
+      "expo-video",
+      "expo-audio"
     ]
   }
 }

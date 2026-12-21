@@ -10,11 +10,11 @@ import {
   View,
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
-import { ResizeMode, Video } from "expo-av";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS, UPLOAD_CATEGORIES } from "../config";
 import { useAuth } from "../context/AuthContext";
 import { uploadMemePost } from "../services/api";
+import VideoClipPlayer from "../components/VideoClipPlayer";
 
 export default function PostScreen({
   onPublished,
@@ -122,13 +122,12 @@ export default function PostScreen({
 
       <TouchableOpacity style={styles.pickerBox} onPress={pickVideo}>
         {videoUri ? (
-          <Video
-            source={{ uri: videoUri }}
+          <VideoClipPlayer
+            uri={videoUri}
             style={styles.previewVideo}
-            resizeMode={ResizeMode.CONTAIN}
             shouldPlay
-            isLooping
-            useNativeControls
+            loop
+            nativeControls
           />
         ) : (
           <View style={styles.pickerEmpty}>
