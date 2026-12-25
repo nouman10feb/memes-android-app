@@ -1,30 +1,12 @@
 /**
- * Central configuration for "Memes: Clips, Hooks & SFX"
+ * Local Offline Configuration for "Memes: Clips, Hooks & SFX"
  *
- * Replace API_BASE_URL with your deployed Cloudflare Worker URL
- * from the "Memes Android" account, and paste your Google OAuth Client IDs
- * from Google Cloud Console (project: memes-download).
+ * Manage your memes & SFX catalog locally by editing:
+ *   - mobile/src/data/memes-data.json
+ *   - mobile/src/data/sfx-data.json
  */
 export const CONFIG = {
-  // Cloudflare Worker API URL (from `cd worker && npx wrangler deploy`)
-  API_BASE_URL:
-    process.env.EXPO_PUBLIC_API_BASE_URL ||
-    "https://memes-android-api.memes-android.workers.dev",
-
-  // Existing 2,400+ meme library hosted on memes-download.com
-  MEMES_DATA_URL: "https://www.memes-download.com/memes-data.json",
-
-  // Google OAuth Client IDs (from Google Cloud Console -> Google Auth Platform -> Clients)
-  GOOGLE_WEB_CLIENT_ID:
-    process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ||
-    "468493469920-tcf94pmjr04he02mr5p8pt7i49lpedsl.apps.googleusercontent.com",
-  GOOGLE_IOS_CLIENT_ID:
-    process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ||
-    "468493469920-tcf94pmjr04he02mr5p8pt7i49lpedsl.apps.googleusercontent.com",
-  GOOGLE_ANDROID_CLIENT_ID:
-    process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID ||
-    "468493469920-tcf94pmjr04he02mr5p8pt7i49lpedsl.apps.googleusercontent.com",
-
+  APP_NAME: "Memes: Clips, Hooks & SFX",
   PRIVACY_POLICY_URL: "https://www.memes-download.com/privacy-policy",
   WHATSAPP_COMMUNITY_URL: "https://chat.whatsapp.com/IlTHUEqLwuY0TQXOLc4aj1",
 };

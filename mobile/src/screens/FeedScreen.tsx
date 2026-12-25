@@ -1,27 +1,21 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  ActivityIndicator,
   Alert,
   FlatList,
-  RefreshControl,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
-import * as Clipboard from "expo-clipboard";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../config";
-import type { CommunityPost } from "../types";
-import { useAuth } from "../context/AuthContext";
 import VideoClipPlayer from "../components/VideoClipPlayer";
 import {
-  blockUser,
-  fetchCommunityFeed,
-  reportPost,
-  toggleLikePost,
-  trackPostDownload,
-} from "../services/api";
+  deleteLocalPost,
+  getLocalPosts,
+  toggleLocalPostLike,
+  type LocalPost,
+} from "../services/localStore";
 import { downloadVideoToGallery, shareMediaFile } from "../services/downloader";
 
 export default function FeedScreen({
@@ -29,288 +23,161 @@ export default function FeedScreen({
 }: {
   onGoToPost: () => void;
 }) {
-  const { token, user, signInWithGoogle } = useAuth();
-  const [posts, setPosts] = useState<CommunityPost[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [posts, setPosts] = useState<LocalPost[]>([]);
   const [playingId, setPlayingId] = useState<string | null>(null);
-  const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
-  const loadFeed = useCallback(
-    async (isRefresh = false) => {
-      if (isRefresh) setRefreshing(true);
-      else setLoading(true);
-      setError(null);
-      try {
-        const list = await fetchCommunityFeed({ limit: 30 }, token);
-        setPosts(list);
-      } catch (err) {
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Deploy the Worker API and update API_BASE_URL in src/config.ts."
-        );
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
-      }
-    },
-    [token]
-  );
+  const loadPosts = useCallback(async () => {
+    const list = await getLocalPosts();
+    setPosts(list);
+  }, []);
 
   useEffect(() => {
-    loadFeed();
-  }, [loadFeed]);
+    loadPosts();
+  }, [loadPosts]);
 
-  const handleLike = async (post: CommunityPost) => {
-    if (!token) {
-      Alert.alert("Sign In Required", "Sign in with Google to like posts.", [
-        { text: "Cancel", style: "cancel" },
-        { text: "Sign In", onPress: () => signInWithGoogle() },
-      ]);
-      return;
-    }
-    setPosts((prev) =>
-      prev.map((p) =>
-        p.id === post.id
-          ? {
-              ...p,
-              likedByMe: !p.likedByMe,
-              likesCount: p.likedByMe
-                ? Math.max(0, p.likesCount - 1)
-                : p.likesCount + 1,
-            }
-          : p
-      )
-    );
-    try {
-      await toggleLikePost(post.id, token);
-    } catch {
-      loadFeed();
-    }
+  const handleLike = async (id: string) => {
+    const updated = await toggleLocalPostLike(id);
+    setPosts(updated);
   };
 
-  const handleDownload = async (post: CommunityPost) => {
-    setDownloadingId(post.id);
-    const saved = await downloadVideoToGallery(post.videoUrl, post.title);
-    if (saved) {
-      trackPostDownload(post.id);
-      setPosts((prev) =>
-        prev.map((p) =>
-          p.id === post.id ? { ...p, downloadsCount: p.downloadsCount + 1 } : p
-        )
-      );
-    }
-    setDownloadingId(null);
-  };
-
-  const handleMoreActions = (post: CommunityPost) => {
-    Alert.alert(post.title, "Choose an action", [
+  const handleDelete = (post: LocalPost) => {
+    Alert.alert("Delete Meme", `Remove "${post.title}" from your local feed?`, [
+      { text: "Cancel", style: "cancel" },
       {
-        text: "Copy Video Link",
-        onPress: async () => {
-          await Clipboard.setStringAsync(post.videoUrl);
-          Alert.alert("Copied", "Video link copied to clipboard.");
-        },
-      },
-      {
-        text: "Report Post",
+        text: "Delete",
         style: "destructive",
         onPress: async () => {
-          if (!token) {
-            Alert.alert("Sign In Required", "Sign in to report posts.");
-            return;
-          }
-          await reportPost(post.id, "Inappropriate or copyright violation", token);
-          Alert.alert(
-            "Reported",
-            "Thank you. Our moderation system has logged your report."
-          );
+          const updated = await deleteLocalPost(post.id);
+          setPosts(updated);
         },
       },
-      ...(user && user.id !== post.userId
-        ? [
-            {
-              text: `Block ${post.authorName}`,
-              style: "destructive" as const,
-              onPress: async () => {
-                if (!token) return;
-                await blockUser(post.userId, token);
-                setPosts((prev) => prev.filter((p) => p.userId !== post.userId));
-                Alert.alert("User Blocked", "You will no longer see their posts.");
-              },
-            },
-          ]
-        : []),
-      { text: "Cancel", style: "cancel" },
     ]);
   };
-
-  if (loading) {
-    return (
-      <View style={styles.centered}>
-        <ActivityIndicator size="large" color={COLORS.accent} />
-        <Text style={styles.muted}>Loading community feed...</Text>
-      </View>
-    );
-  }
 
   return (
     <View style={styles.container}>
       <View style={styles.header}>
         <View>
-          <Text style={styles.headerTitle}>Community Feed</Text>
-          <Text style={styles.headerSub}>User-posted meme clips &amp; edits</Text>
+          <Text style={styles.headerTitle}>My Local Feed</Text>
+          <Text style={styles.headerSub}>100% offline on-device meme feed</Text>
         </View>
         <TouchableOpacity style={styles.postBtn} onPress={onGoToPost}>
           <Ionicons name="add" size={18} color="#fff" />
-          <Text style={styles.postBtnText}>Post Meme</Text>
+          <Text style={styles.postBtnText}>Add Meme</Text>
         </TouchableOpacity>
       </View>
 
-      {error ? (
-        <View style={styles.emptyBox}>
-          <Ionicons name="cloud-offline-outline" size={42} color={COLORS.accentLight} />
-          <Text style={styles.emptyTitle}>Connect Your Worker API</Text>
-          <Text style={styles.emptyDesc}>{error}</Text>
-          <TouchableOpacity style={styles.retryBtn} onPress={() => loadFeed()}>
-            <Text style={styles.retryBtnText}>Retry</Text>
-          </TouchableOpacity>
-        </View>
-      ) : (
-        <FlatList
-          data={posts}
-          keyExtractor={(item) => item.id}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => loadFeed(true)}
-              tintColor={COLORS.accent}
-            />
-          }
-          contentContainerStyle={{ padding: 14, paddingBottom: 40 }}
-          ListEmptyComponent={
-            <View style={styles.emptyBox}>
-              <Ionicons name="videocam-outline" size={44} color={COLORS.accentLight} />
-              <Text style={styles.emptyTitle}>No community memes yet</Text>
-              <Text style={styles.emptyDesc}>
-                Be the first creator to post a meme clip to the feed!
-              </Text>
-              <TouchableOpacity style={styles.retryBtn} onPress={onGoToPost}>
-                <Text style={styles.retryBtnText}>Post First Meme</Text>
-              </TouchableOpacity>
-            </View>
-          }
-          renderItem={({ item }) => {
-            const isPlaying = playingId === item.id;
-            const isDownloading = downloadingId === item.id;
-            return (
-              <View style={styles.card}>
-                <View style={styles.cardTop}>
-                  <View style={styles.authorRow}>
-                    <View style={styles.avatar}>
-                      <Text style={styles.avatarText}>
-                        {(item.authorName || "U")[0].toUpperCase()}
-                      </Text>
-                    </View>
-                    <View>
-                      <Text style={styles.authorName}>{item.authorName}</Text>
-                      <Text style={styles.categoryBadge}>{item.category}</Text>
-                    </View>
+      <FlatList
+        data={posts}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={{ padding: 14, paddingBottom: 40 }}
+        ListEmptyComponent={
+          <View style={styles.emptyBox}>
+            <Ionicons name="videocam-outline" size={44} color={COLORS.accentLight} />
+            <Text style={styles.emptyTitle}>Your Offline Feed is Empty</Text>
+            <Text style={styles.emptyDesc}>
+              Add meme videos from your phone gallery to organize, play, and
+              export them offline anytime.
+            </Text>
+            <TouchableOpacity style={styles.retryBtn} onPress={onGoToPost}>
+              <Text style={styles.retryBtnText}>Add First Meme</Text>
+            </TouchableOpacity>
+          </View>
+        }
+        renderItem={({ item }) => {
+          const isPlaying = playingId === item.id;
+          return (
+            <View style={styles.card}>
+              <View style={styles.cardTop}>
+                <View style={styles.authorRow}>
+                  <View style={styles.avatar}>
+                    <Text style={styles.avatarText}>
+                      {(item.authorName || "C")[0].toUpperCase()}
+                    </Text>
                   </View>
-                  <TouchableOpacity onPress={() => handleMoreActions(item)}>
-                    <Ionicons
-                      name="ellipsis-horizontal"
-                      size={20}
-                      color={COLORS.textSecondary}
-                    />
-                  </TouchableOpacity>
+                  <View>
+                    <Text style={styles.authorName}>{item.authorName}</Text>
+                    <Text style={styles.categoryBadge}>{item.category}</Text>
+                  </View>
                 </View>
+                <TouchableOpacity onPress={() => handleDelete(item)}>
+                  <Ionicons
+                    name="trash-outline"
+                    size={20}
+                    color={COLORS.textSecondary}
+                  />
+                </TouchableOpacity>
+              </View>
 
-                <Text style={styles.postTitle}>{item.title}</Text>
+              <Text style={styles.postTitle}>{item.title}</Text>
 
+              <TouchableOpacity
+                activeOpacity={0.95}
+                style={styles.videoBox}
+                onPress={() => setPlayingId(isPlaying ? null : item.id)}
+              >
+                {isPlaying ? (
+                  <VideoClipPlayer
+                    uri={item.localUri}
+                    style={styles.video}
+                    shouldPlay
+                    loop
+                    nativeControls
+                  />
+                ) : (
+                  <View style={styles.playOverlay}>
+                    <Ionicons name="play-circle" size={56} color="#fff" />
+                  </View>
+                )}
+              </TouchableOpacity>
+
+              <View style={styles.actionsRow}>
                 <TouchableOpacity
-                  activeOpacity={0.95}
-                  style={styles.videoBox}
-                  onPress={() => setPlayingId(isPlaying ? null : item.id)}
+                  style={styles.actionBtn}
+                  onPress={() => handleLike(item.id)}
                 >
-                  {isPlaying ? (
-                    <VideoClipPlayer
-                      uri={item.videoUrl}
-                      style={styles.video}
-                      shouldPlay
-                      loop
-                      nativeControls
-                    />
-                  ) : (
-                    <View style={styles.playOverlay}>
-                      <Ionicons name="play-circle" size={56} color="#fff" />
-                    </View>
-                  )}
+                  <Ionicons
+                    name={item.likedByMe ? "heart" : "heart-outline"}
+                    size={20}
+                    color={item.likedByMe ? COLORS.danger : COLORS.textSecondary}
+                  />
+                  <Text style={styles.actionText}>{item.likesCount}</Text>
                 </TouchableOpacity>
 
-                <View style={styles.actionsRow}>
-                  <TouchableOpacity
-                    style={styles.actionBtn}
-                    onPress={() => handleLike(item)}
-                  >
-                    <Ionicons
-                      name={item.likedByMe ? "heart" : "heart-outline"}
-                      size={20}
-                      color={item.likedByMe ? COLORS.danger : COLORS.textSecondary}
-                    />
-                    <Text style={styles.actionText}>{item.likesCount}</Text>
-                  </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.actionBtn}
+                  onPress={() =>
+                    shareMediaFile(item.localUri, item.title, "mp4", "video", item.id)
+                  }
+                >
+                  <Ionicons
+                    name="share-social-outline"
+                    size={20}
+                    color={COLORS.textSecondary}
+                  />
+                  <Text style={styles.actionText}>Share</Text>
+                </TouchableOpacity>
 
-                  <TouchableOpacity
-                    style={styles.actionBtn}
-                    onPress={() => shareMediaFile(item.videoUrl, item.title, "mp4")}
-                  >
-                    <Ionicons
-                      name="share-social-outline"
-                      size={20}
-                      color={COLORS.textSecondary}
-                    />
-                    <Text style={styles.actionText}>Share</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={styles.downloadBtn}
-                    disabled={isDownloading}
-                    onPress={() => handleDownload(item)}
-                  >
-                    {isDownloading ? (
-                      <ActivityIndicator size="small" color="#fff" />
-                    ) : (
-                      <>
-                        <Ionicons name="download-outline" size={18} color="#fff" />
-                        <Text style={styles.downloadBtnText}>
-                          Save ({item.downloadsCount})
-                        </Text>
-                      </>
-                    )}
-                  </TouchableOpacity>
-                </View>
+                <TouchableOpacity
+                  style={styles.downloadBtn}
+                  onPress={() =>
+                    downloadVideoToGallery(item.localUri, item.title, item.id)
+                  }
+                >
+                  <Ionicons name="download-outline" size={18} color="#fff" />
+                  <Text style={styles.downloadBtnText}>Save Gallery</Text>
+                </TouchableOpacity>
               </View>
-            );
-          }}
-        />
-      )}
+            </View>
+          );
+        }}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bgPrimary },
-  centered: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: COLORS.bgPrimary,
-    gap: 10,
-  },
-  muted: { color: COLORS.textSecondary, fontSize: 14 },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",

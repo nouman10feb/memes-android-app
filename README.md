@@ -1,30 +1,26 @@
-# Memes: Clips, Hooks & SFX (Expo Go + Cloudflare D1/R2)
+# Memes: Clips, Hooks & SFX — 100% Local & Offline-First Expo App
 
-## Project Structure
-- `worker/` — Cloudflare Worker API using D1 (`memes-android-db`) + R2 (`SFX_BUCKET` & `USER_MEMES_BUCKET`) in your **Memes Android** Cloudflare account.
-- `mobile/` — Expo Go Android app (React Native + TypeScript) with Community Feed, 2,400+ Clips & Hooks Library, R2 SFX Library, Meme Upload, Google Sign-In, and native Gallery downloads.
+This project is designed to be **100% locally manageable on your own PC and phone** — no cloud backend, no Google OAuth login wall, and no ngrok tunnel required.
 
-## 1. Deploy Cloudflare Worker + D1 (in "Memes Android" account)
+## Run Locally on Your PC (Same Wi-Fi as Your Phone)
 ```bash
-cd worker
-npm install
-npx wrangler login
-npx wrangler d1 create memes-android-db
-```
-Paste the `database_id` and your R2 bucket name(s) into `worker/wrangler.jsonc`, then run:
-```bash
-npm run db:migrate:remote
-npx wrangler secret put JWT_SECRET
-npx wrangler secret put GOOGLE_WEB_CLIENT_ID
-npx wrangler secret put GOOGLE_ANDROID_CLIENT_ID
-npm run deploy
-```
-
-## 2. Run Mobile App in Expo Go
-Update `API_BASE_URL`, `GOOGLE_WEB_CLIENT_ID`, and `GOOGLE_ANDROID_CLIENT_ID` in `mobile/src/config.ts`, then:
-```bash
-cd mobile
+git clone https://github.com/nouman10feb/memes-android-app.git
+cd memes-android-app/mobile
 npm install
 npx expo start
 ```
-Scan the QR code with **Expo Go** on Android.
+Scan the QR code in your terminal with **Expo Go** (SDK 58) on iOS or Android.
+
+## Managing Your Catalog Locally
+- **Memes & Hooks (2,398+ clips):** Edit `mobile/src/data/memes-data.json`
+- **SFX Library (14 folders, 499 sounds):** Edit `mobile/src/data/sfx-data.json`
+- **User Posts & Saved Clips:** Stored 100% locally on the device (`AsyncStorage` + `expo-file-system` `Paths.document/memes_offline`).
+
+## Tabs
+1. **Clips** — Instant offline search & category browsing of all 2,398+ clips + 1-tap Save Offline & Gallery.
+2. **SFX** — Instant offline browsing of 14 SFX folders + 1-tap audio preview & CapCut/Share export.
+3. **Add** — Pick any MP4/MOV video from your phone and save it directly into your local feed (no login required).
+4. **My Feed** — Play, like, share, save to gallery, or delete your locally posted memes.
+5. **Saved** — Manage your local creator name, offline downloaded MP4/SFX files, and local cache.
+
+*(The optional Cloudflare Worker in `worker/` is still kept in the repo if you ever want to re-enable cloud sync later, but the mobile app does not require it.)*

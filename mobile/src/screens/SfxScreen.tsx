@@ -1,6 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ActivityIndicator,
   FlatList,
   ScrollView,
   StyleSheet,
@@ -13,8 +12,11 @@ import { createAudioPlayer, type AudioPlayer } from "expo-audio";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../config";
 import type { SfxItem } from "../types";
-import { fetchSfxLibrary } from "../services/api";
+import localSfxData from "../data/sfx-data.json";
+import { getOfflineDownloads } from "../services/localStore";
 import { shareMediaFile } from "../services/downloader";
+
+const SFX_DATA = localSfxData as { folders: string[]; items: SfxItem[] };
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -23,50 +25,40 @@ function formatBytes(bytes: number): string {
 }
 
 export default function SfxScreen() {
-  const [folders, setFolders] = useState<string[]>(["All"]);
   const [selectedFolder, setSelectedFolder] = useState("All");
   const [search, setSearch] = useState("");
-  const [items, setItems] = useState<SfxItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [playingKey, setPlayingKey] = useState<string | null>(null);
+  const [offlineMap, setOfflineMap] = useState<Record<string, string>>({});
   const playerRef = useRef<AudioPlayer | null>(null);
 
-  const loadSfx = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await fetchSfxLibrary({
-        folder: selectedFolder === "All" ? undefined : selectedFolder,
-        q: search.trim() || undefined,
-      });
-      setItems(data.items);
-      if (selectedFolder === "All" && data.folders.length > 0) {
-        setFolders(["All", ...data.folders]);
+  const folders = useMemo(() => ["All", ...SFX_DATA.folders], []);
+
+  useEffect(() => {
+    getOfflineDownloads().then((list) => {
+      const map: Record<string, string> = {};
+      for (const d of list) {
+        if (d.type === "sfx") map[d.id] = d.localUri;
       }
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Connect your Memes Android R2 SFX bucket in worker/wrangler.jsonc."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [selectedFolder, search]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      loadSfx();
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [loadSfx]);
-
-  useEffect(() => {
+      setOfflineMap(map);
+    });
     return () => {
       playerRef.current?.remove();
     };
   }, []);
+
+  const filteredItems = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return SFX_DATA.items.filter((item) => {
+      if (selectedFolder !== "All" && item.folder !== selectedFolder) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        item.name.toLowerCase().includes(q) ||
+        item.folder.toLowerCase().includes(q)
+      );
+    });
+  }, [selectedFolder, search]);
 
   const handleTogglePlay = (item: SfxItem) => {
     try {
@@ -80,7 +72,8 @@ export default function SfxScreen() {
         return;
       }
       setPlayingKey(item.key);
-      const player = createAudioPlayer({ uri: item.url });
+      const uri = offlineMap[item.key] || item.url;
+      const player = createAudioPlayer({ uri });
       playerRef.current = player;
       player.addListener("playbackStatusUpdate", (status) => {
         if (status.didJustFinish) {
@@ -93,11 +86,25 @@ export default function SfxScreen() {
     }
   };
 
+  const handleUseSfx = async (item: SfxItem) => {
+    const ext = item.key.split(".").pop() || "mp3";
+    const saved = await shareMediaFile(
+      offlineMap[item.key] || item.url,
+      item.name,
+      ext,
+      "sfx",
+      item.key
+    );
+    if (saved) {
+      setOfflineMap((prev) => ({ ...prev, [item.key]: saved }));
+    }
+  };
+
   return (
     <View style={styles.container}>
       <View style={styles.topBar}>
-        <Text style={styles.title}>SFX Library (R2)</Text>
-        <Text style={styles.sub}>{items.length} sounds</Text>
+        <Text style={styles.title}>SFX Library</Text>
+        <Text style={styles.sub}>{filteredItems.length} sounds</Text>
       </View>
 
       <View style={styles.searchWrap}>
@@ -133,69 +140,51 @@ export default function SfxScreen() {
         })}
       </ScrollView>
 
-      {loading ? (
-        <View style={styles.centered}>
-          <ActivityIndicator size="large" color={COLORS.accent} />
-        </View>
-      ) : error ? (
-        <View style={styles.centered}>
-          <Ionicons name="musical-notes-outline" size={42} color={COLORS.accentLight} />
-          <Text style={styles.errorTitle}>SFX Bucket Not Connected Yet</Text>
-          <Text style={styles.errorDesc}>{error}</Text>
-        </View>
-      ) : (
-        <FlatList
-          data={items}
-          keyExtractor={(item) => item.key}
-          contentContainerStyle={{ padding: 14, gap: 10, paddingBottom: 40 }}
-          renderItem={({ item }) => {
-            const isPlaying = playingKey === item.key;
-            const ext = item.key.split(".").pop() || "mp3";
-            return (
-              <View style={styles.row}>
-                <TouchableOpacity
-                  style={[styles.playBtn, isPlaying && styles.playBtnActive]}
-                  onPress={() => handleTogglePlay(item)}
-                >
-                  <Ionicons
-                    name={isPlaying ? "stop" : "play"}
-                    size={18}
-                    color="#fff"
-                  />
-                </TouchableOpacity>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.sfxName} numberOfLines={1}>
-                    {item.name}
-                  </Text>
-                  <Text style={styles.sfxMeta}>
-                    {item.folder} • {formatBytes(item.size)}
-                  </Text>
-                </View>
-                <TouchableOpacity
-                  style={styles.exportBtn}
-                  onPress={() => shareMediaFile(item.url, item.name, ext)}
-                >
-                  <Ionicons name="download-outline" size={16} color="#fff" />
-                  <Text style={styles.exportText}>Use</Text>
-                </TouchableOpacity>
+      <FlatList
+        data={filteredItems}
+        keyExtractor={(item) => item.key}
+        contentContainerStyle={{ padding: 14, gap: 10, paddingBottom: 40 }}
+        renderItem={({ item }) => {
+          const isPlaying = playingKey === item.key;
+          const isOffline = Boolean(offlineMap[item.key]);
+          return (
+            <View style={styles.row}>
+              <TouchableOpacity
+                style={[styles.playBtn, isPlaying && styles.playBtnActive]}
+                onPress={() => handleTogglePlay(item)}
+              >
+                <Ionicons
+                  name={isPlaying ? "stop" : "play"}
+                  size={18}
+                  color="#fff"
+                />
+              </TouchableOpacity>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.sfxName} numberOfLines={1}>
+                  {item.name}
+                </Text>
+                <Text style={styles.sfxMeta}>
+                  {item.folder} • {formatBytes(item.size)}
+                  {isOffline ? " • Offline" : ""}
+                </Text>
               </View>
-            );
-          }}
-        />
-      )}
+              <TouchableOpacity
+                style={styles.exportBtn}
+                onPress={() => handleUseSfx(item)}
+              >
+                <Ionicons name="download-outline" size={16} color="#fff" />
+                <Text style={styles.exportText}>Use</Text>
+              </TouchableOpacity>
+            </View>
+          );
+        }}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bgPrimary },
-  centered: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 28,
-    gap: 8,
-  },
   topBar: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -263,11 +252,4 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   exportText: { color: "#fff", fontWeight: "700", fontSize: 12 },
-  errorTitle: { color: COLORS.textPrimary, fontSize: 16, fontWeight: "800" },
-  errorDesc: {
-    color: COLORS.textSecondary,
-    fontSize: 13,
-    textAlign: "center",
-    lineHeight: 19,
-  },
 });

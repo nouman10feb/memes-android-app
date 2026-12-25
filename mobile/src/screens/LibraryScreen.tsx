@@ -14,11 +14,13 @@ import * as Clipboard from "expo-clipboard";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../config";
 import type { LibraryMeme } from "../types";
-import { fetchLibraryMemes } from "../services/api";
+import localMemesData from "../data/memes-data.json";
+import { getOfflineDownloads } from "../services/localStore";
 import { downloadVideoToGallery, shareMediaFile } from "../services/downloader";
 import VideoClipPlayer from "../components/VideoClipPlayer";
 
 const PAGE_SIZE = 24;
+const ALL_MEMES = localMemesData as LibraryMeme[];
 
 function cleanTitle(raw: string): string {
   return raw
@@ -28,38 +30,41 @@ function cleanTitle(raw: string): string {
 }
 
 export default function LibraryScreen() {
-  const [memes, setMemes] = useState<LibraryMeme[]>([]);
-  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [selected, setSelected] = useState<LibraryMeme | null>(null);
   const [downloadingUrl, setDownloadingUrl] = useState<string | null>(null);
+  const [offlineMap, setOfflineMap] = useState<Record<string, string>>({});
   const [copied, setCopied] = useState(false);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const data = await fetchLibraryMemes();
-        setMemes(data);
-      } finally {
-        setLoading(false);
+  const refreshOfflineMap = async () => {
+    const downloads = await getOfflineDownloads();
+    const map: Record<string, string> = {};
+    for (const d of downloads) {
+      if (d.type === "video") {
+        map[d.id] = d.localUri;
       }
-    })();
+    }
+    setOfflineMap(map);
+  };
+
+  useEffect(() => {
+    refreshOfflineMap();
   }, []);
 
   const categories = useMemo(() => {
     const counts: Record<string, number> = {};
-    for (const m of memes) {
+    for (const m of ALL_MEMES) {
       counts[m.category] = (counts[m.category] || 0) + 1;
     }
     const sorted = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
     return ["All", ...sorted];
-  }, [memes]);
+  }, []);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return memes.filter((m) => {
+    return ALL_MEMES.filter((m) => {
       if (category !== "All" && m.category !== category) return false;
       if (!q) return true;
       return (
@@ -67,24 +72,22 @@ export default function LibraryScreen() {
         m.category.toLowerCase().includes(q)
       );
     });
-  }, [memes, category, search]);
+  }, [category, search]);
 
   const visible = filtered.slice(0, visibleCount);
 
   const handleSave = async (meme: LibraryMeme) => {
     setDownloadingUrl(meme.url);
-    await downloadVideoToGallery(meme.url, cleanTitle(meme.title));
+    const savedUri = await downloadVideoToGallery(
+      offlineMap[meme.slug] || meme.url,
+      cleanTitle(meme.title),
+      meme.slug
+    );
+    if (savedUri) {
+      setOfflineMap((prev) => ({ ...prev, [meme.slug]: savedUri }));
+    }
     setDownloadingUrl(null);
   };
-
-  if (loading) {
-    return (
-      <View style={styles.centered}>
-        <ActivityIndicator size="large" color={COLORS.accent} />
-        <Text style={styles.muted}>Loading 2,400+ clips &amp; hooks...</Text>
-      </View>
-    );
-  }
 
   return (
     <View style={styles.container}>
@@ -148,6 +151,7 @@ export default function LibraryScreen() {
         renderItem={({ item }) => {
           const title = cleanTitle(item.title);
           const isSaving = downloadingUrl === item.url;
+          const isSavedOffline = Boolean(offlineMap[item.slug]);
           return (
             <TouchableOpacity
               style={styles.card}
@@ -160,12 +164,20 @@ export default function LibraryScreen() {
               <View style={styles.thumb}>
                 <Ionicons name="play-circle" size={40} color={COLORS.accentLight} />
                 <Text style={styles.catTag}>{item.category}</Text>
+                {isSavedOffline && (
+                  <View style={styles.offlineBadge}>
+                    <Ionicons name="checkmark-circle" size={14} color="#4ade80" />
+                  </View>
+                )}
               </View>
               <Text style={styles.cardTitle} numberOfLines={2}>
                 {title}
               </Text>
               <TouchableOpacity
-                style={styles.cardSaveBtn}
+                style={[
+                  styles.cardSaveBtn,
+                  isSavedOffline && { backgroundColor: COLORS.success },
+                ]}
                 disabled={isSaving}
                 onPress={() => handleSave(item)}
               >
@@ -173,8 +185,14 @@ export default function LibraryScreen() {
                   <ActivityIndicator size="small" color="#fff" />
                 ) : (
                   <>
-                    <Ionicons name="download-outline" size={14} color="#fff" />
-                    <Text style={styles.cardSaveText}>Download MP4</Text>
+                    <Ionicons
+                      name={isSavedOffline ? "checkmark-done" : "download-outline"}
+                      size={14}
+                      color="#fff"
+                    />
+                    <Text style={styles.cardSaveText}>
+                      {isSavedOffline ? "Saved Offline" : "Save MP4"}
+                    </Text>
                   </>
                 )}
               </TouchableOpacity>
@@ -215,7 +233,7 @@ export default function LibraryScreen() {
 
               <View style={styles.modalVideoWrap}>
                 <VideoClipPlayer
-                  uri={selected.url}
+                  uri={offlineMap[selected.slug] || selected.url}
                   style={{ width: "100%", height: "100%" }}
                   shouldPlay
                   loop
@@ -229,13 +247,19 @@ export default function LibraryScreen() {
                   onPress={() => handleSave(selected)}
                 >
                   <Ionicons name="download-outline" size={18} color="#fff" />
-                  <Text style={styles.modalBtnText}>Save to Gallery</Text>
+                  <Text style={styles.modalBtnText}>Save Offline</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
                   style={[styles.modalBtn, { backgroundColor: COLORS.accent }]}
                   onPress={() =>
-                    shareMediaFile(selected.url, cleanTitle(selected.title), "mp4")
+                    shareMediaFile(
+                      offlineMap[selected.slug] || selected.url,
+                      cleanTitle(selected.title),
+                      "mp4",
+                      "video",
+                      selected.slug
+                    )
                   }
                 >
                   <Ionicons name="share-outline" size={18} color="#fff" />
@@ -254,7 +278,7 @@ export default function LibraryScreen() {
                 }}
               >
                 <Text style={styles.copyLinkText}>
-                  {copied ? "Copied Link!" : "Copy Meme Page Link"}
+                  {copied ? "Copied Link!" : "Copy Meme Link"}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -267,14 +291,6 @@ export default function LibraryScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bgPrimary },
-  centered: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: COLORS.bgPrimary,
-    gap: 10,
-  },
-  muted: { color: COLORS.textSecondary },
   topBar: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -340,6 +356,14 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: 6,
     overflow: "hidden",
+  },
+  offlineBadge: {
+    position: "absolute",
+    top: 6,
+    right: 6,
+    backgroundColor: "rgba(0,0,0,0.6)",
+    borderRadius: 10,
+    padding: 2,
   },
   cardTitle: {
     color: COLORS.textPrimary,

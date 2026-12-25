@@ -10,7 +10,6 @@ import {
 import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "./src/config";
-import { AuthProvider } from "./src/context/AuthContext";
 import FeedScreen from "./src/screens/FeedScreen";
 import LibraryScreen from "./src/screens/LibraryScreen";
 import SfxScreen from "./src/screens/SfxScreen";
@@ -24,11 +23,11 @@ const TABS: {
   label: string;
   icon: keyof typeof Ionicons.glyphMap;
 }[] = [
-  { key: "feed", label: "Feed", icon: "flame" },
   { key: "library", label: "Clips", icon: "film" },
-  { key: "post", label: "Post", icon: "add-circle" },
   { key: "sfx", label: "SFX", icon: "musical-notes" },
-  { key: "profile", label: "Profile", icon: "person" },
+  { key: "post", label: "Add", icon: "add-circle" },
+  { key: "feed", label: "My Feed", icon: "flame" },
+  { key: "profile", label: "Saved", icon: "folder" },
 ];
 
 class AppErrorBoundary extends React.Component<
@@ -59,49 +58,47 @@ export default function App() {
 
   return (
     <AppErrorBoundary>
-      <AuthProvider>
-        <View style={styles.root}>
-          <StatusBar style="light" />
-          <View style={styles.content}>
-            {tab === "feed" && (
-              <FeedScreen onGoToPost={() => setTab("post")} />
-            )}
-            {tab === "library" && <LibraryScreen />}
-            {tab === "post" && (
-              <PostScreen onPublished={() => setTab("feed")} />
-            )}
-            {tab === "sfx" && <SfxScreen />}
-            {tab === "profile" && <ProfileScreen />}
-          </View>
-
-          <View style={styles.tabBar}>
-            {TABS.map((t) => {
-              const active = tab === t.key;
-              return (
-                <TouchableOpacity
-                  key={t.key}
-                  style={styles.tabItem}
-                  onPress={() => setTab(t.key)}
-                >
-                  <Ionicons
-                    name={t.icon}
-                    size={t.key === "post" ? 28 : 22}
-                    color={active ? COLORS.accentLight : COLORS.textMuted}
-                  />
-                  <Text
-                    style={[
-                      styles.tabLabel,
-                      active && { color: COLORS.accentLight, fontWeight: "700" },
-                    ]}
-                  >
-                    {t.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+      <View style={styles.root}>
+        <StatusBar style="light" />
+        <View style={styles.content}>
+          {tab === "feed" && (
+            <FeedScreen onGoToPost={() => setTab("post")} />
+          )}
+          {tab === "library" && <LibraryScreen />}
+          {tab === "post" && (
+            <PostScreen onPublished={() => setTab("feed")} />
+          )}
+          {tab === "sfx" && <SfxScreen />}
+          {tab === "profile" && <ProfileScreen />}
         </View>
-      </AuthProvider>
+
+        <View style={styles.tabBar}>
+          {TABS.map((t) => {
+            const active = tab === t.key;
+            return (
+              <TouchableOpacity
+                key={t.key}
+                style={styles.tabItem}
+                onPress={() => setTab(t.key)}
+              >
+                <Ionicons
+                  name={t.icon}
+                  size={t.key === "post" ? 28 : 22}
+                  color={active ? COLORS.accentLight : COLORS.textMuted}
+                />
+                <Text
+                  style={[
+                    styles.tabLabel,
+                    active && { color: COLORS.accentLight, fontWeight: "700" },
+                  ]}
+                >
+                  {t.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
     </AppErrorBoundary>
   );
 }

@@ -12,22 +12,18 @@ import {
 import * as ImagePicker from "expo-image-picker";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS, UPLOAD_CATEGORIES } from "../config";
-import { useAuth } from "../context/AuthContext";
-import { uploadMemePost } from "../services/api";
 import VideoClipPlayer from "../components/VideoClipPlayer";
+import { addLocalPost, getLocalProfile } from "../services/localStore";
 
 export default function PostScreen({
   onPublished,
 }: {
   onPublished: () => void;
 }) {
-  const { user, token, signInWithGoogle } = useAuth();
   const [videoUri, setVideoUri] = useState<string | null>(null);
-  const [fileName, setFileName] = useState("meme.mp4");
-  const [mimeType, setMimeType] = useState("video/mp4");
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<string>("Trending");
-  const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const pickVideo = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -41,83 +37,55 @@ export default function PostScreen({
 
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["videos"],
-      quality: 0.85,
-      videoMaxDuration: 45,
+      quality: 0.9,
     });
 
     if (!result.canceled && result.assets[0]) {
-      const asset = result.assets[0];
-      setVideoUri(asset.uri);
-      setFileName(asset.fileName || "meme.mp4");
-      setMimeType(asset.mimeType || "video/mp4");
+      setVideoUri(result.assets[0].uri);
     }
   };
 
-  const handlePublish = async () => {
-    if (!token) {
-      await signInWithGoogle();
-      return;
-    }
+  const handleSave = async () => {
     if (!videoUri) {
-      Alert.alert("Select a Video", "Pick an MP4 meme clip first.");
+      Alert.alert("Select a Video", "Pick a meme clip from your phone first.");
       return;
     }
-    if (title.trim().length < 3) {
-      Alert.alert("Add a Title", "Enter a title (at least 3 characters).");
+    if (title.trim().length < 2) {
+      Alert.alert("Add a Title", "Enter a title for this meme clip.");
       return;
     }
 
-    setUploading(true);
+    setSaving(true);
     try {
-      await uploadMemePost(
-        {
-          uri: videoUri,
-          fileName,
-          mimeType,
-          title: title.trim(),
-          category,
-        },
-        token
-      );
+      const profile = await getLocalProfile();
+      await addLocalPost({
+        sourceUri: videoUri,
+        title: title.trim(),
+        category,
+        authorName: profile.name,
+      });
       setVideoUri(null);
       setTitle("");
-      Alert.alert("Posted!", "Your meme clip is now live in the Community Feed.");
+      Alert.alert("Saved Locally!", "Your meme clip is now in your offline feed.");
       onPublished();
     } catch (err) {
       Alert.alert(
-        "Upload Failed",
-        err instanceof Error ? err.message : "Could not upload meme."
+        "Save Failed",
+        err instanceof Error ? err.message : "Could not save meme locally."
       );
     } finally {
-      setUploading(false);
+      setSaving(false);
     }
   };
-
-  if (!user) {
-    return (
-      <View style={styles.authGate}>
-        <Ionicons name="cloud-upload-outline" size={56} color={COLORS.accentLight} />
-        <Text style={styles.gateTitle}>Post Memes to the Feed</Text>
-        <Text style={styles.gateDesc}>
-          Sign in with Google to upload MP4 meme clips, green screens, and hooks
-          for other video editors to download.
-        </Text>
-        <TouchableOpacity style={styles.googleBtn} onPress={signInWithGoogle}>
-          <Ionicons name="logo-google" size={20} color="#fff" />
-          <Text style={styles.googleBtnText}>Sign in with Google</Text>
-        </TouchableOpacity>
-      </View>
-    );
-  }
 
   return (
     <ScrollView
       style={styles.container}
       contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
     >
-      <Text style={styles.headerTitle}>Post a Meme Clip</Text>
+      <Text style={styles.headerTitle}>Add Local Meme Clip</Text>
       <Text style={styles.headerSub}>
-        MP4 / MOV up to 20 MB • Uploads straight to Cloudflare R2
+        Saved directly on your phone — works 100% offline, no login needed
       </Text>
 
       <TouchableOpacity style={styles.pickerBox} onPress={pickVideo}>
@@ -132,8 +100,8 @@ export default function PostScreen({
         ) : (
           <View style={styles.pickerEmpty}>
             <Ionicons name="videocam-outline" size={44} color={COLORS.accentLight} />
-            <Text style={styles.pickerText}>Tap to Pick Video from Gallery</Text>
-            <Text style={styles.pickerHint}>Max 20 MB • Best under 30 seconds</Text>
+            <Text style={styles.pickerText}>Tap to Pick Video from Phone</Text>
+            <Text style={styles.pickerHint}>MP4 / MOV • Stored locally</Text>
           </View>
         )}
       </TouchableOpacity>
@@ -169,16 +137,16 @@ export default function PostScreen({
       </View>
 
       <TouchableOpacity
-        style={[styles.publishBtn, uploading && { opacity: 0.65 }]}
-        disabled={uploading}
-        onPress={handlePublish}
+        style={[styles.publishBtn, saving && { opacity: 0.65 }]}
+        disabled={saving}
+        onPress={handleSave}
       >
-        {uploading ? (
+        {saving ? (
           <ActivityIndicator color="#fff" />
         ) : (
           <>
-            <Ionicons name="cloud-upload-outline" size={20} color="#fff" />
-            <Text style={styles.publishBtnText}>Publish to Community Feed</Text>
+            <Ionicons name="save-outline" size={20} color="#fff" />
+            <Text style={styles.publishBtnText}>Save to Local Feed</Text>
           </>
         )}
       </TouchableOpacity>
@@ -188,34 +156,13 @@ export default function PostScreen({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bgPrimary },
-  authGate: {
-    flex: 1,
-    backgroundColor: COLORS.bgPrimary,
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 28,
-    gap: 12,
-  },
-  gateTitle: { color: COLORS.textPrimary, fontSize: 22, fontWeight: "800" },
-  gateDesc: {
-    color: COLORS.textSecondary,
-    fontSize: 14,
-    textAlign: "center",
-    lineHeight: 20,
-  },
-  googleBtn: {
-    marginTop: 8,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    backgroundColor: COLORS.accent,
-    paddingHorizontal: 24,
-    paddingVertical: 14,
-    borderRadius: 12,
-  },
-  googleBtnText: { color: "#fff", fontWeight: "800", fontSize: 15 },
   headerTitle: { color: COLORS.textPrimary, fontSize: 22, fontWeight: "800" },
-  headerSub: { color: COLORS.textSecondary, fontSize: 12.5, marginTop: 4, marginBottom: 16 },
+  headerSub: {
+    color: COLORS.textSecondary,
+    fontSize: 12.5,
+    marginTop: 4,
+    marginBottom: 16,
+  },
   pickerBox: {
     height: 220,
     borderRadius: 16,
