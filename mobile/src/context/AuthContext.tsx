@@ -7,7 +7,7 @@ import React, {
 } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as WebBrowser from "expo-web-browser";
-import * as Google from "expo-auth-session/providers/google";
+import * as AuthSession from "expo-auth-session";
 import { Alert } from "react-native";
 import { CONFIG } from "../config";
 import type { AuthUser } from "../types";
@@ -17,6 +17,11 @@ WebBrowser.maybeCompleteAuthSession();
 
 const TOKEN_KEY = "memes_android_jwt";
 const USER_KEY = "memes_android_user";
+
+const GOOGLE_DISCOVERY = {
+  authorizationEndpoint: "https://accounts.google.com/o/oauth2/v2/auth",
+  tokenEndpoint: "https://oauth2.googleapis.com/token",
+};
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -30,7 +35,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue>({
   user: null,
   token: null,
-  loading: true,
+  loading: false,
   signInWithGoogle: async () => {},
   signOut: async () => {},
   deleteAccount: async () => {},
@@ -39,14 +44,7 @@ const AuthContext = createContext<AuthContextValue>({
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  const [request, response, promptAsync] = Google.useAuthRequest({
-    clientId: CONFIG.GOOGLE_WEB_CLIENT_ID,
-    webClientId: CONFIG.GOOGLE_WEB_CLIENT_ID,
-    iosClientId: CONFIG.GOOGLE_IOS_CLIENT_ID,
-    androidClientId: CONFIG.GOOGLE_ANDROID_CLIENT_ID,
-  });
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -60,46 +58,47 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setUser(JSON.parse(savedUser) as AuthUser);
         }
       } catch {
-        // Ignore corrupt storage
-      } finally {
-        setLoading(false);
+        // Ignore storage read errors
       }
     })();
   }, []);
 
-  useEffect(() => {
-    if (response?.type === "success") {
-      const idToken = response.authentication?.idToken;
-      const accessToken = response.authentication?.accessToken;
-      (async () => {
-        try {
-          const auth = await signInWithGoogleTokens({ idToken, accessToken });
-          setToken(auth.token);
-          setUser(auth.user);
-          await Promise.all([
-            AsyncStorage.setItem(TOKEN_KEY, auth.token),
-            AsyncStorage.setItem(USER_KEY, JSON.stringify(auth.user)),
-          ]);
-        } catch (err) {
-          Alert.alert(
-            "Sign-In Failed",
-            err instanceof Error ? err.message : "Could not complete Google Sign-In."
-          );
-        }
-      })();
-    }
-  }, [response]);
-
   const signInWithGoogle = useCallback(async () => {
-    if (!request) {
+    setLoading(true);
+    try {
+      const redirectUri = AuthSession.makeRedirectUri({
+        scheme: "memesclips",
+      });
+      const request = new AuthSession.AuthRequest({
+        clientId: CONFIG.GOOGLE_WEB_CLIENT_ID,
+        scopes: ["openid", "profile", "email"],
+        responseType: AuthSession.ResponseType.Token,
+        redirectUri,
+      });
+      const result = await request.promptAsync(GOOGLE_DISCOVERY);
+      if (result.type === "success") {
+        const accessToken =
+          result.authentication?.accessToken || result.params?.access_token;
+        if (!accessToken) {
+          throw new Error("No Google access token returned.");
+        }
+        const auth = await signInWithGoogleTokens({ accessToken });
+        setToken(auth.token);
+        setUser(auth.user);
+        await Promise.all([
+          AsyncStorage.setItem(TOKEN_KEY, auth.token),
+          AsyncStorage.setItem(USER_KEY, JSON.stringify(auth.user)),
+        ]);
+      }
+    } catch (err) {
       Alert.alert(
-        "Google Sign-In Setup",
-        "Add your Google OAuth Client IDs in src/config.ts first."
+        "Sign-In Failed",
+        err instanceof Error ? err.message : "Could not complete Google Sign-In."
       );
-      return;
+    } finally {
+      setLoading(false);
     }
-    await promptAsync();
-  }, [request, promptAsync]);
+  }, []);
 
   const signOut = useCallback(async () => {
     setToken(null);

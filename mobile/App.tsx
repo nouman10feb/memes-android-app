@@ -1,7 +1,13 @@
 import React, { useState } from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import {
+  Platform,
+  StatusBar as RNStatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { StatusBar } from "expo-status-bar";
-import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "./src/config";
 import { AuthProvider } from "./src/context/AuthContext";
@@ -38,34 +44,9 @@ class AppErrorBoundary extends React.Component<
   render() {
     if (this.state.error) {
       return (
-        <View
-          style={{
-            flex: 1,
-            backgroundColor: COLORS.bgPrimary,
-            justifyContent: "center",
-            alignItems: "center",
-            padding: 24,
-          }}
-        >
-          <Text
-            style={{
-              color: "#f87171",
-              fontSize: 18,
-              fontWeight: "800",
-              marginBottom: 8,
-            }}
-          >
-            Something went wrong
-          </Text>
-          <Text
-            style={{
-              color: COLORS.textSecondary,
-              fontSize: 13,
-              textAlign: "center",
-            }}
-          >
-            {this.state.error.message}
-          </Text>
+        <View style={styles.errorBox}>
+          <Text style={styles.errorTitle}>Something went wrong</Text>
+          <Text style={styles.errorMsg}>{this.state.error.message}</Text>
         </View>
       );
     }
@@ -78,9 +59,8 @@ export default function App() {
 
   return (
     <AppErrorBoundary>
-      <SafeAreaProvider>
       <AuthProvider>
-        <SafeAreaView style={styles.root} edges={["top", "bottom"]}>
+        <View style={styles.root}>
           <StatusBar style="light" />
           <View style={styles.content}>
             {tab === "feed" && (
@@ -120,22 +100,30 @@ export default function App() {
               );
             })}
           </View>
-        </SafeAreaView>
+        </View>
       </AuthProvider>
-      </SafeAreaProvider>
     </AppErrorBoundary>
   );
 }
 
+const TOP_INSET =
+  Platform.OS === "ios" ? 54 : (RNStatusBar.currentHeight ?? 24);
+const BOTTOM_INSET = Platform.OS === "ios" ? 24 : 10;
+
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.bgPrimary },
+  root: {
+    flex: 1,
+    backgroundColor: COLORS.bgPrimary,
+    paddingTop: TOP_INSET,
+  },
   content: { flex: 1 },
   tabBar: {
     flexDirection: "row",
     backgroundColor: COLORS.bgSecondary,
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
-    paddingVertical: 8,
+    paddingTop: 8,
+    paddingBottom: BOTTOM_INSET,
   },
   tabItem: {
     flex: 1,
@@ -144,4 +132,22 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   tabLabel: { fontSize: 11, color: COLORS.textMuted },
+  errorBox: {
+    flex: 1,
+    backgroundColor: COLORS.bgPrimary,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 24,
+  },
+  errorTitle: {
+    color: "#f87171",
+    fontSize: 18,
+    fontWeight: "800",
+    marginBottom: 8,
+  },
+  errorMsg: {
+    color: COLORS.textSecondary,
+    fontSize: 13,
+    textAlign: "center",
+  },
 });
