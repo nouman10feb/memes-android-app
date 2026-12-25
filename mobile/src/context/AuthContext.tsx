@@ -42,7 +42,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   const [request, response, promptAsync] = Google.useAuthRequest({
+    clientId: CONFIG.GOOGLE_WEB_CLIENT_ID,
     webClientId: CONFIG.GOOGLE_WEB_CLIENT_ID,
+    iosClientId: CONFIG.GOOGLE_IOS_CLIENT_ID,
     androidClientId: CONFIG.GOOGLE_ANDROID_CLIENT_ID,
   });
 

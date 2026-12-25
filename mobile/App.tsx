@@ -25,11 +25,60 @@ const TABS: {
   { key: "profile", label: "Profile", icon: "person" },
 ];
 
+class AppErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { error: Error | null }
+> {
+  state = { error: null as Error | null };
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: COLORS.bgPrimary,
+            justifyContent: "center",
+            alignItems: "center",
+            padding: 24,
+          }}
+        >
+          <Text
+            style={{
+              color: "#f87171",
+              fontSize: 18,
+              fontWeight: "800",
+              marginBottom: 8,
+            }}
+          >
+            Something went wrong
+          </Text>
+          <Text
+            style={{
+              color: COLORS.textSecondary,
+              fontSize: 13,
+              textAlign: "center",
+            }}
+          >
+            {this.state.error.message}
+          </Text>
+        </View>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
   const [tab, setTab] = useState<TabKey>("library");
 
   return (
-    <SafeAreaProvider>
+    <AppErrorBoundary>
+      <SafeAreaProvider>
       <AuthProvider>
         <SafeAreaView style={styles.root} edges={["top", "bottom"]}>
           <StatusBar style="light" />
@@ -73,7 +122,8 @@ export default function App() {
           </View>
         </SafeAreaView>
       </AuthProvider>
-    </SafeAreaProvider>
+      </SafeAreaProvider>
+    </AppErrorBoundary>
   );
 }
 

@@ -18,9 +18,12 @@ export const CONFIG = {
   GOOGLE_WEB_CLIENT_ID:
     process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ||
     "468493469920-tcf94pmjr04he02mr5p8pt7i49lpedsl.apps.googleusercontent.com",
+  GOOGLE_IOS_CLIENT_ID:
+    process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ||
+    "468493469920-tcf94pmjr04he02mr5p8pt7i49lpedsl.apps.googleusercontent.com",
   GOOGLE_ANDROID_CLIENT_ID:
     process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID ||
-    "REPLACE_WITH_GOOGLE_ANDROID_CLIENT_ID.apps.googleusercontent.com",
+    "468493469920-tcf94pmjr04he02mr5p8pt7i49lpedsl.apps.googleusercontent.com",
 
   PRIVACY_POLICY_URL: "https://www.memes-download.com/privacy-policy",
   WHATSAPP_COMMUNITY_URL: "https://chat.whatsapp.com/IlTHUEqLwuY0TQXOLc4aj1",
