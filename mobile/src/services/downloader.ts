@@ -49,18 +49,12 @@ export async function downloadVideoToGallery(
       savedAt: new Date().toISOString(),
     });
 
-    const permission = await MediaLibrary.requestPermissionsAsync();
+    const permission = await MediaLibrary.requestPermissionsAsync(true);
     if (permission.granted) {
-      const asset = await MediaLibrary.createAssetAsync(localUri);
-      const album = await MediaLibrary.getAlbumAsync("Memes");
-      if (album) {
-        await MediaLibrary.addAssetsToAlbumAsync([asset], album, false);
-      } else {
-        await MediaLibrary.createAlbumAsync("Memes", asset, false);
-      }
+      await MediaLibrary.saveToLibraryAsync(localUri);
       Alert.alert(
         "Saved Offline & Gallery",
-        `"${title}" is saved in your Memes gallery and available offline.`
+        `"${title}" is saved in your gallery and available offline.`
       );
     } else {
       Alert.alert(

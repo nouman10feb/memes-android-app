@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Alert,
+  Linking,
   ScrollView,
   StyleSheet,
   Text,
@@ -9,7 +10,7 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { COLORS } from "../config";
+import { COLORS, CONFIG } from "../config";
 import {
   clearAllLocalData,
   getLocalPosts,
@@ -150,6 +151,63 @@ export default function ProfileScreen() {
         )}
       </View>
 
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Privacy, Legal &amp; Support</Text>
+        <Text style={styles.emptyText}>
+          Your creator name, local posts, and offline downloads stay 100% on
+          your device. This app does not require sign-in and does not collect or
+          sell personal data.
+        </Text>
+        <TouchableOpacity
+          style={styles.linkRow}
+          onPress={() => Linking.openURL(CONFIG.PRIVACY_POLICY_URL)}
+        >
+          <Ionicons
+            name="shield-checkmark-outline"
+            size={19}
+            color={COLORS.accentLight}
+          />
+          <Text style={styles.linkText}>Privacy Policy</Text>
+          <Ionicons name="open-outline" size={16} color={COLORS.textMuted} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.linkRow}
+          onPress={() => Linking.openURL("https://www.memes-download.com/terms")}
+        >
+          <Ionicons
+            name="document-text-outline"
+            size={19}
+            color={COLORS.accentLight}
+          />
+          <Text style={styles.linkText}>Terms of Service</Text>
+          <Ionicons name="open-outline" size={16} color={COLORS.textMuted} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.linkRow}
+          onPress={() => Linking.openURL("https://www.memes-download.com/dmca")}
+        >
+          <Ionicons
+            name="flag-outline"
+            size={19}
+            color={COLORS.accentLight}
+          />
+          <Text style={styles.linkText}>Copyright / DMCA Removal</Text>
+          <Ionicons name="open-outline" size={16} color={COLORS.textMuted} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.linkRow}
+          onPress={() => Linking.openURL("mailto:contact@memes-download.com")}
+        >
+          <Ionicons
+            name="mail-outline"
+            size={19}
+            color={COLORS.success}
+          />
+          <Text style={styles.linkText}>Contact Support</Text>
+          <Ionicons name="open-outline" size={16} color={COLORS.textMuted} />
+        </TouchableOpacity>
+      </View>
+
       <TouchableOpacity style={styles.dangerBtn} onPress={handleClearAll}>
         <Ionicons name="trash-outline" size={18} color={COLORS.danger} />
         <Text style={styles.dangerBtnText}>Clear All Local Posts &amp; Cache</Text>
@@ -202,6 +260,15 @@ const styles = StyleSheet.create({
   dlTitle: { color: COLORS.textPrimary, fontWeight: "600", fontSize: 13.5 },
   dlMeta: { color: COLORS.textMuted, fontSize: 11, marginTop: 1 },
   iconBtn: { padding: 6 },
+  linkRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  linkText: { flex: 1, color: COLORS.textPrimary, fontSize: 14, fontWeight: "600" },
   dangerBtn: {
     flexDirection: "row",
     alignItems: "center",
