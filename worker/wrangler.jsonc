@@ -28,6 +28,7 @@
     "SFX_PREFIX": "sound-effects/",
     "SFX_PUBLIC_BASE_URL": "",
     "USER_MEMES_PUBLIC_BASE_URL": "",
-    "DEFAULT_POST_STATUS": "approved"
+    "DEFAULT_POST_STATUS": "approved",
+    "ALLOWED_ORIGINS": "https://www.memes-download.com,https://memes-download.com"
   }
 }

@@ -1,5 +1,5 @@
 -- Cloudflare D1 Schema for "Memes: Clips, Hooks & SFX" (Memes Android)
--- Apply with:
+-- Apply fresh with:
 --   npx wrangler d1 execute memes-android-db --remote --file=./schema.sql
 
 CREATE TABLE IF NOT EXISTS users (
@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS users (
   email TEXT NOT NULL,
   name TEXT NOT NULL,
   avatar_url TEXT DEFAULT '',
+  role TEXT NOT NULL DEFAULT 'user', -- 'user' | 'moderator' | 'admin'
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -60,3 +61,25 @@ CREATE TABLE IF NOT EXISTS blocked_users (
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   FOREIGN KEY (blocked_user_id) REFERENCES users(id) ON DELETE CASCADE
 );
+
+-- Server-side rate limiting & per-user quotas
+CREATE TABLE IF NOT EXISTS rate_limits (
+  key TEXT PRIMARY KEY,
+  count INTEGER NOT NULL DEFAULT 0,
+  reset_at INTEGER NOT NULL
+);
+
+-- Security & admin audit log (never stores secrets, tokens, or passwords)
+CREATE TABLE IF NOT EXISTS audit_logs (
+  id TEXT PRIMARY KEY,
+  actor_user_id TEXT,
+  action TEXT NOT NULL,
+  target_type TEXT DEFAULT '',
+  target_id TEXT DEFAULT '',
+  ip TEXT DEFAULT '',
+  details TEXT DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON audit_logs(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_action ON audit_logs(action, created_at DESC);
