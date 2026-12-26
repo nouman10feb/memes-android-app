@@ -2,7 +2,13 @@ import { Directory, File, Paths } from "expo-file-system";
 import * as MediaLibrary from "expo-media-library";
 import * as Sharing from "expo-sharing";
 import { Alert } from "react-native";
-import { recordOfflineDownload } from "./localStore";
+import {
+  ACCOUNT_DAILY_DOWNLOAD_LIMIT,
+  consumeDownloadQuota,
+  getDownloadQuota,
+  GUEST_DAILY_DOWNLOAD_LIMIT,
+  recordOfflineDownload,
+} from "./localStore";
 
 function sanitizeFilename(name: string, ext: string): string {
   const clean = name
@@ -21,23 +27,61 @@ function getOfflineDir(): Directory {
   return dir;
 }
 
+async function ensureDownloadQuota(
+  onRequireAccount?: () => void
+): Promise<boolean> {
+  const quota = await getDownloadQuota();
+  if (quota.remaining > 0) return true;
+
+  if (!quota.hasAccount) {
+    Alert.alert(
+      `Daily Limit Reached (${GUEST_DAILY_DOWNLOAD_LIMIT}/${GUEST_DAILY_DOWNLOAD_LIMIT})`,
+      `Create a free account to unlock 3x more downloads (${ACCOUNT_DAILY_DOWNLOAD_LIMIT} downloads/day)!`,
+      [
+        { text: "Later", style: "cancel" },
+        ...(onRequireAccount
+          ? [
+              {
+                text: "Unlock 3x Quota",
+                onPress: onRequireAccount,
+              },
+            ]
+          : []),
+      ]
+    );
+  } else {
+    Alert.alert(
+      `Daily Limit Reached (${ACCOUNT_DAILY_DOWNLOAD_LIMIT}/${ACCOUNT_DAILY_DOWNLOAD_LIMIT})`,
+      "You have used all 30 downloads for today. Your quota resets automatically tomorrow."
+    );
+  }
+  return false;
+}
+
 export async function downloadVideoToGallery(
   url: string,
   title: string,
-  id?: string
+  id?: string,
+  onRequireAccount?: () => void
 ): Promise<string | null> {
   try {
     const fileName = sanitizeFilename(title, "mp4");
     const destination = new File(getOfflineDir(), fileName);
 
     let localUri = destination.uri;
+    const isAlreadyLocal = url.startsWith("file://") || destination.exists;
+
     if (url.startsWith("file://")) {
       localUri = url;
     } else if (!destination.exists) {
+      const allowed = await ensureDownloadQuota(onRequireAccount);
+      if (!allowed) return null;
+
       const downloaded = await File.downloadFileAsync(url, destination, {
         idempotent: true,
       });
       localUri = downloaded.uri;
+      await consumeDownloadQuota();
     }
 
     await recordOfflineDownload({
@@ -54,7 +98,9 @@ export async function downloadVideoToGallery(
       await MediaLibrary.saveToLibraryAsync(localUri);
       Alert.alert(
         "Saved Offline & Gallery",
-        `"${title}" is saved in your gallery and available offline.`
+        isAlreadyLocal
+          ? `"${title}" saved to your gallery (0 quota used — already cached).`
+          : `"${title}" is saved in your gallery and available offline.`
       );
     } else {
       Alert.alert(
@@ -78,7 +124,8 @@ export async function shareMediaFile(
   title: string,
   ext = "mp4",
   type: "video" | "sfx" = "video",
-  id?: string
+  id?: string,
+  onRequireAccount?: () => void
 ): Promise<string | null> {
   try {
     const fileName = sanitizeFilename(title, ext);
@@ -88,10 +135,14 @@ export async function shareMediaFile(
     if (url.startsWith("file://")) {
       localUri = url;
     } else if (!destination.exists) {
+      const allowed = await ensureDownloadQuota(onRequireAccount);
+      if (!allowed) return null;
+
       const downloaded = await File.downloadFileAsync(url, destination, {
         idempotent: true,
       });
       localUri = downloaded.uri;
+      await consumeDownloadQuota();
     }
 
     await recordOfflineDownload({

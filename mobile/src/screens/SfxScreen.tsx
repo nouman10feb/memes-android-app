@@ -13,7 +13,11 @@ import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../config";
 import type { SfxItem } from "../types";
 import localSfxData from "../data/sfx-data.json";
-import { getOfflineDownloads } from "../services/localStore";
+import {
+  getDownloadQuota,
+  getOfflineDownloads,
+  type DownloadQuotaStatus,
+} from "../services/localStore";
 import { shareMediaFile } from "../services/downloader";
 
 const SFX_DATA = localSfxData as { folders: string[]; items: SfxItem[] };
@@ -24,23 +28,31 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export default function SfxScreen() {
+export default function SfxScreen({
+  onOpenAccount,
+}: {
+  onOpenAccount: () => void;
+}) {
   const [selectedFolder, setSelectedFolder] = useState("All");
   const [search, setSearch] = useState("");
   const [playingKey, setPlayingKey] = useState<string | null>(null);
   const [offlineMap, setOfflineMap] = useState<Record<string, string>>({});
+  const [quota, setQuota] = useState<DownloadQuotaStatus | null>(null);
   const playerRef = useRef<AudioPlayer | null>(null);
 
   const folders = useMemo(() => ["All", ...SFX_DATA.folders], []);
 
   useEffect(() => {
-    getOfflineDownloads().then((list) => {
-      const map: Record<string, string> = {};
-      for (const d of list) {
-        if (d.type === "sfx") map[d.id] = d.localUri;
+    Promise.all([getOfflineDownloads(), getDownloadQuota()]).then(
+      ([list, q]) => {
+        const map: Record<string, string> = {};
+        for (const d of list) {
+          if (d.type === "sfx") map[d.id] = d.localUri;
+        }
+        setOfflineMap(map);
+        setQuota(q);
       }
-      setOfflineMap(map);
-    });
+    );
     return () => {
       playerRef.current?.remove();
     };
@@ -93,11 +105,13 @@ export default function SfxScreen() {
       item.name,
       ext,
       "sfx",
-      item.key
+      item.key,
+      onOpenAccount
     );
     if (saved) {
       setOfflineMap((prev) => ({ ...prev, [item.key]: saved }));
     }
+    setQuota(await getDownloadQuota());
   };
 
   return (
@@ -106,6 +120,20 @@ export default function SfxScreen() {
         <Text style={styles.title}>SFX Library</Text>
         <Text style={styles.sub}>{filteredItems.length} sounds</Text>
       </View>
+
+      {quota && (
+        <View style={styles.quotaBar}>
+          <Text style={styles.quotaText}>
+            Downloads today: {quota.used}/{quota.limit}
+            {quota.hasAccount ? " (3x Active)" : ""}
+          </Text>
+          {!quota.hasAccount && (
+            <TouchableOpacity style={styles.unlockPill} onPress={onOpenAccount}>
+              <Text style={styles.unlockPillText}>Get 3x (30/day)</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
 
       <View style={styles.searchWrap}>
         <Ionicons name="search" size={18} color={COLORS.textMuted} />
@@ -195,6 +223,27 @@ const styles = StyleSheet.create({
   },
   title: { color: COLORS.textPrimary, fontSize: 20, fontWeight: "800" },
   sub: { color: COLORS.accentLight, fontSize: 12, fontWeight: "700" },
+  quotaBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginHorizontal: 14,
+    marginBottom: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: COLORS.bgCard,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  quotaText: { color: COLORS.textSecondary, fontSize: 12, fontWeight: "600" },
+  unlockPill: {
+    backgroundColor: COLORS.success,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  unlockPillText: { color: "#fff", fontSize: 11, fontWeight: "800" },
   searchWrap: {
     flexDirection: "row",
     alignItems: "center",

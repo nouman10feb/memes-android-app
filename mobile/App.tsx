@@ -64,11 +64,15 @@ export default function App() {
           {tab === "feed" && (
             <FeedScreen onGoToPost={() => setTab("post")} />
           )}
-          {tab === "library" && <LibraryScreen />}
+          {tab === "library" && (
+            <LibraryScreen onOpenAccount={() => setTab("profile")} />
+          )}
           {tab === "post" && (
             <PostScreen onPublished={() => setTab("feed")} />
           )}
-          {tab === "sfx" && <SfxScreen />}
+          {tab === "sfx" && (
+            <SfxScreen onOpenAccount={() => setTab("profile")} />
+          )}
           {tab === "profile" && <ProfileScreen />}
         </View>
 

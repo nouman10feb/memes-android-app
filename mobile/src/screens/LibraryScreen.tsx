@@ -15,7 +15,11 @@ import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../config";
 import type { LibraryMeme } from "../types";
 import localMemesData from "../data/memes-data.json";
-import { getOfflineDownloads } from "../services/localStore";
+import {
+  getDownloadQuota,
+  getOfflineDownloads,
+  type DownloadQuotaStatus,
+} from "../services/localStore";
 import { downloadVideoToGallery, shareMediaFile } from "../services/downloader";
 import VideoClipPlayer from "../components/VideoClipPlayer";
 
@@ -29,17 +33,25 @@ function cleanTitle(raw: string): string {
     .replace(/&amp;/g, "&");
 }
 
-export default function LibraryScreen() {
+export default function LibraryScreen({
+  onOpenAccount,
+}: {
+  onOpenAccount: () => void;
+}) {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [selected, setSelected] = useState<LibraryMeme | null>(null);
   const [downloadingUrl, setDownloadingUrl] = useState<string | null>(null);
   const [offlineMap, setOfflineMap] = useState<Record<string, string>>({});
+  const [quota, setQuota] = useState<DownloadQuotaStatus | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const refreshOfflineMap = async () => {
-    const downloads = await getOfflineDownloads();
+  const refreshState = async () => {
+    const [downloads, q] = await Promise.all([
+      getOfflineDownloads(),
+      getDownloadQuota(),
+    ]);
     const map: Record<string, string> = {};
     for (const d of downloads) {
       if (d.type === "video") {
@@ -47,10 +59,11 @@ export default function LibraryScreen() {
       }
     }
     setOfflineMap(map);
+    setQuota(q);
   };
 
   useEffect(() => {
-    refreshOfflineMap();
+    refreshState();
   }, []);
 
   const categories = useMemo(() => {
@@ -81,11 +94,13 @@ export default function LibraryScreen() {
     const savedUri = await downloadVideoToGallery(
       offlineMap[meme.slug] || meme.url,
       cleanTitle(meme.title),
-      meme.slug
+      meme.slug,
+      onOpenAccount
     );
     if (savedUri) {
       setOfflineMap((prev) => ({ ...prev, [meme.slug]: savedUri }));
     }
+    setQuota(await getDownloadQuota());
     setDownloadingUrl(null);
   };
 
@@ -97,6 +112,23 @@ export default function LibraryScreen() {
           {filtered.length.toLocaleString()} clips
         </Text>
       </View>
+
+      {quota && (
+        <View style={styles.quotaBar}>
+          <Text style={styles.quotaText}>
+            Downloads today: {quota.used}/{quota.limit}
+            {quota.hasAccount ? " (3x Active)" : ""}
+          </Text>
+          {!quota.hasAccount && (
+            <TouchableOpacity
+              style={styles.unlockPill}
+              onPress={onOpenAccount}
+            >
+              <Text style={styles.unlockPillText}>Get 3x (30/day)</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
 
       <View style={styles.searchWrap}>
         <Ionicons name="search" size={18} color={COLORS.textMuted} />
@@ -252,15 +284,17 @@ export default function LibraryScreen() {
 
                 <TouchableOpacity
                   style={[styles.modalBtn, { backgroundColor: COLORS.accent }]}
-                  onPress={() =>
-                    shareMediaFile(
+                  onPress={async () => {
+                    await shareMediaFile(
                       offlineMap[selected.slug] || selected.url,
                       cleanTitle(selected.title),
                       "mp4",
                       "video",
-                      selected.slug
-                    )
-                  }
+                      selected.slug,
+                      onOpenAccount
+                    );
+                    setQuota(await getDownloadQuota());
+                  }}
                 >
                   <Ionicons name="share-outline" size={18} color="#fff" />
                   <Text style={styles.modalBtnText}>CapCut / Share</Text>
@@ -301,6 +335,27 @@ const styles = StyleSheet.create({
   },
   title: { color: COLORS.textPrimary, fontSize: 20, fontWeight: "800" },
   countText: { color: COLORS.accentLight, fontSize: 12, fontWeight: "700" },
+  quotaBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginHorizontal: 14,
+    marginBottom: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: COLORS.bgCard,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  quotaText: { color: COLORS.textSecondary, fontSize: 12, fontWeight: "600" },
+  unlockPill: {
+    backgroundColor: COLORS.success,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  unlockPillText: { color: "#fff", fontSize: 11, fontWeight: "800" },
   searchWrap: {
     flexDirection: "row",
     alignItems: "center",

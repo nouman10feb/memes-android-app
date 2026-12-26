@@ -941,15 +941,33 @@ export default {
         }
       }
 
-      // Track download count
+      // Track download count with daily quota (10/day guest, 30/day 3x with account)
       const dlMatch = /^\/api\/posts\/([^/]+)\/download$/.exec(pathname);
       if (dlMatch && request.method === "POST") {
+        const user = await getAuthUser(request, env);
+        const dailyLimit = user ? 30 : 10;
+        const rateKey = user ? `dl:user:${user.id}` : `dl:ip:${ip}`;
+        const allowed = await checkRateLimit(env, rateKey, dailyLimit, 86400);
+        if (!allowed) {
+          return json(
+            {
+              error: user
+                ? "Daily download limit reached (30/day)."
+                : "Daily guest download limit reached (10/day). Sign in to unlock 3x quota (30/day).",
+              requiresAccount: !user,
+              dailyLimit,
+            },
+            429,
+            request,
+            env
+          );
+        }
         await env.DB.prepare(
           "UPDATE posts SET downloads_count = downloads_count + 1 WHERE id = ?"
         )
           .bind(dlMatch[1])
           .run();
-        return json({ ok: true }, 200, request, env);
+        return json({ ok: true, dailyLimit }, 200, request, env);
       }
 
       // Report post (rate-limited: 20/hr per user; auto-hides at 3 unique reports)
